@@ -28,6 +28,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   late final TextEditingController amountController;
   late final TextEditingController titleController;
   late final TextEditingController noteController;
+  late final TextEditingController categoryController;
 
   late DateTime selectedDate;
   bool saving = false;
@@ -44,6 +45,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     );
     titleController = TextEditingController(text: expense?.title ?? '');
     noteController = TextEditingController(text: expense?.note ?? '');
+    categoryController = TextEditingController(text: expense?.category ?? '');
     selectedDate = expense?.date ?? widget.initialDate ?? DateTime.now();
   }
 
@@ -52,6 +54,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     amountController.dispose();
     titleController.dispose();
     noteController.dispose();
+    categoryController.dispose();
     super.dispose();
   }
 
@@ -98,6 +101,23 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                 if ((value ?? '').trim().isEmpty) return 'Enter a name.';
                 return null;
               },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: categoryController,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: 'Category (optional)',
+                hintText: 'Food, transport, bills…',
+                helperText: widget.controller.expenses
+                    .map((e) => e.category.trim())
+                    .where((c) => c.isNotEmpty)
+                    .toSet()
+                    .isEmpty
+                    ? 'Leave blank to group this expense as Others in insights.'
+                    : 'Suggestions: ${widget.controller.expenses.map((e) => e.category.trim()).where((c) => c.isNotEmpty).toSet().join(', ')}',
+                border: const OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 16),
             ListTile(
@@ -151,6 +171,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     final amount = double.parse(amountController.text.trim());
     final title = titleController.text.trim();
     final note = noteController.text.trim();
+    final category = categoryController.text.trim();
 
     if (editing) {
       await widget.controller.updateExpense(
@@ -159,6 +180,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         title: title,
         date: selectedDate,
         note: note,
+        category: category,
       );
     } else {
       await widget.controller.addExpense(
@@ -166,6 +188,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         title: title,
         date: selectedDate,
         note: note,
+        category: category,
       );
     }
 

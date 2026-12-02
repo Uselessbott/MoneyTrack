@@ -5,6 +5,7 @@ class Expense {
     required this.title,
     required this.date,
     required this.note,
+    this.category = '',
   });
 
   final int id;
@@ -12,6 +13,7 @@ class Expense {
   final String title;
   final DateTime date;
   final String note;
+  final String category;
 
   factory Expense.fromMap(Map<String, Object?> map) {
     return Expense(
@@ -20,6 +22,7 @@ class Expense {
       title: map['title'] as String,
       date: DateTime.parse(map['date'] as String),
       note: (map['note'] as String?) ?? '',
+      category: (map['category'] as String?) ?? '',
     );
   }
 
@@ -30,6 +33,7 @@ class Expense {
       'title': title,
       'date': date.toIso8601String(),
       'note': note,
+      'category': category,
     };
   }
 }

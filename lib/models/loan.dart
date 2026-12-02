@@ -12,6 +12,7 @@ class Loan {
     required this.note,
     required this.paid,
     required this.paymentMode,
+    this.direction = 'borrowed',
     required this.customMonthlyAmounts,
     this.paidMonths = const [],
     this.paidMonthExpenses = const {},
@@ -35,6 +36,8 @@ class Loan {
 
   /// Either "fixed" or "custom".
   final String paymentMode;
+  final String direction;
+  bool get isLent => direction == 'lent';
 
   /// One amount per installment (only meaningful in custom mode).
   final List<double> customMonthlyAmounts;
@@ -67,11 +70,11 @@ class Loan {
 
   bool isMonthOverdue(int month) {
     if (paidMonths.contains(month)) return false;
-    final due = addMonths(startDate, month);
+    final due = addMonths(startDate, month - 1);
     return dateOnly(due).isBefore(dateOnly(DateTime.now()));
   }
 
-  DateTime dueDateForMonth(int month) => addMonths(startDate, month);
+  DateTime dueDateForMonth(int month) => addMonths(startDate, month - 1);
 
   double get totalScheduledAmount {
     if (isCustom && customMonthlyAmounts.isNotEmpty) {
@@ -128,6 +131,7 @@ class Loan {
       note: map['note']?.toString() ?? '',
       paid: (map['paid'] as num? ?? 0) == 1,
       paymentMode: map['payment_mode']?.toString() ?? 'fixed',
+      direction: map['direction']?.toString() ?? 'borrowed',
       customMonthlyAmounts: customAmounts,
       paidMonths: paidMonths,
       paidMonthExpenses: paidExpenseMap,
@@ -146,6 +150,7 @@ class Loan {
       'note': note,
       'paid': paid ? 1 : 0,
       'payment_mode': paymentMode,
+      'direction': direction,
       'custom_monthly_amounts': customMonthlyAmounts.join(','),
       'paid_months': paidMonths.join(','),
       'paid_month_expenses': paidMonthExpenses.entries

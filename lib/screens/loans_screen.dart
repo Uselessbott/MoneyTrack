@@ -41,15 +41,20 @@ class LoansScreen extends StatelessWidget {
           final entries = <_ListEntry>[];
           entries.add(const _ListEntry.stats());
 
-          final sortedLoans = controller.sortedUnpaidLoans;
+          final sortedLoans = controller.sortedUnpaidLoans.where((l) => !l.isLent).toList();
+          final lentLoans = controller.sortedUnpaidLoans.where((l) => l.isLent).toList();
 
           if (sortedLoans.isEmpty) {
             entries.add(const _ListEntry.empty());
           } else {
-            entries.add(_ListEntry.section('Loans', sortedLoans.length));
+            entries.add(_ListEntry.section('To repay', sortedLoans.length));
             for (final loan in sortedLoans) {
               entries.add(_ListEntry.loan(loan));
             }
+          }
+          if (lentLoans.isNotEmpty) {
+            entries.add(_ListEntry.section('Money lent', lentLoans.length));
+            for (final loan in lentLoans) { entries.add(_ListEntry.loan(loan)); }
           }
 
           final archived =
@@ -80,15 +85,15 @@ class LoansScreen extends StatelessWidget {
                           Expanded(
                             child: StatCard(
                               label: 'Outstanding',
-                              value: money(controller.totalLoanAmount),
+                              value: money(controller.totalOutstanding),
                               icon: Icons.account_balance_outlined,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: StatCard(
-                              label: 'Monthly due',
-                              value: money(controller.totalMonthlyDue),
+                              label: 'Lent outstanding',
+                              value: money(controller.totalLentOutstanding),
                               icon: Icons.calendar_month_outlined,
                             ),
                           ),

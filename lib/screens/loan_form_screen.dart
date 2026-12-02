@@ -35,6 +35,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
   late int tenure;
 
   String paymentMode = 'fixed';
+  String direction = 'borrowed';
 
   List<TextEditingController> customAmountControllers = [];
 
@@ -58,7 +59,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
     noteController = TextEditingController(text: loan?.note ?? '');
 
     startDate = loan?.startDate ?? DateTime.now();
-    dueDate = loan?.dueDate ?? addMonths(startDate, 1);
+    dueDate = loan?.dueDate ?? startDate;
     tenure = loan?.tenureMonths ?? 1;
 
     if (tenure < 1) tenure = 1;
@@ -66,6 +67,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
     tenureController = TextEditingController(text: tenure.toString());
 
     paymentMode = loan?.paymentMode ?? 'fixed';
+    direction = loan?.direction ?? 'borrowed';
 
     _buildCustomControllers(
       existing: loan?.customMonthlyAmounts ?? [],
@@ -156,6 +158,15 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
               },
             ),
             const SizedBox(height: 20),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'borrowed', label: Text('I borrowed')),
+                ButtonSegment(value: 'lent', label: Text('I lent')),
+              ],
+              selected: {direction},
+              onSelectionChanged: (selection) => setState(() => direction = selection.first),
+            ),
+            const SizedBox(height: 20),
             const Text(
               'Payment type',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
@@ -220,7 +231,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                 if (n == null || n < 1 || n > 240) return;
                 setState(() {
                   tenure = n;
-                  dueDate = addMonths(startDate, tenure);
+                  dueDate = addMonths(startDate, tenure - 1);
                   if (paymentMode == 'custom') {
                     final oldValues = customAmountControllers
                         .map((c) => double.tryParse(c.text.trim()) ?? 0)
@@ -239,7 +250,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
             const SizedBox(height: 8),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Start date'),
+              title: const Text('First EMI date'),
               subtitle: Text(formatDate(startDate)),
               trailing: const Icon(Icons.calendar_month),
               onTap: _pickStartDate,
@@ -384,7 +395,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
 
     setState(() {
       startDate = date;
-      dueDate = addMonths(startDate, tenure);
+      dueDate = addMonths(startDate, tenure - 1);
     });
   }
 
@@ -426,7 +437,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
       final note = noteController.text.trim();
 
       // Ensure dueDate is mathematically correct
-      dueDate = addMonths(startDate, tenure);
+      dueDate = addMonths(startDate, tenure - 1);
 
       if (editing) {
         await widget.controller.updateLoan(
@@ -440,6 +451,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
           note: note,
           paymentMode: paymentMode,
           customMonthlyAmounts: customAmounts,
+          direction: direction,
         );
       } else {
         await widget.controller.addLoan(
@@ -452,6 +464,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
           note: note,
           paymentMode: paymentMode,
           customMonthlyAmounts: customAmounts,
+          direction: direction,
         );
       }
 

@@ -4,8 +4,8 @@ import '../data/database.dart';
 import '../models/credit.dart';
 import '../models/expense.dart';
 import '../models/loan.dart';
+import '../services/loan_widget_service.dart';
 import '../services/notification_service.dart';
-import '../utils/date_utils.dart';
 
 class AppController extends ChangeNotifier {
   AppController({
@@ -16,6 +16,8 @@ class AppController extends ChangeNotifier {
   final AppDatabase database;
   final NotificationService notifications;
 
+  static const LoanWidgetService _loanWidget = LoanWidgetService();
+
   List<Expense> expenses = [];
   List<Credit> credits = [];
   List<Loan> loans = [];
@@ -23,8 +25,6 @@ class AppController extends ChangeNotifier {
   bool loading = true;
 
   Future<void> initialize() async {
-    // Just load the data. Notifications are already scheduled by the OS
-    // from when the loans were created/edited. Nothing to do here.
     await reload();
   }
 
@@ -38,6 +38,9 @@ class AppController extends ChangeNotifier {
 
     loading = false;
     notifyListeners();
+
+    // Keep the Android home-screen widget in sync with any data change.
+    await _loanWidget.refresh();
   }
 
   // ---------------------------------------------------------------------------
@@ -52,13 +55,29 @@ class AppController extends ChangeNotifier {
 
   double get netSpent => totalSpent - totalCredits;
 
-  double get totalLoanAmount => loans
-      .where((loan) => !loan.isFullyPaid)
-      .fold<double>(0, (sum, loan) => sum + loan.amount);
+  double get totalLoanAmount => totalOutstanding;
 
   double get totalMonthlyDue => loans
       .where((loan) => !loan.isFullyPaid)
       .fold<double>(0, (sum, loan) => sum + loan.monthlyAmount);
+
+  double get totalOutstanding => loans
+      .where((loan) => !loan.paid && !loan.isLent)
+      .fold<double>(0, (sum, loan) {
+        for (var month = 1; month <= loan.tenureMonths; month++) {
+          if (!loan.isMonthPaid(month)) sum += loan.amountForMonth(month);
+        }
+        return sum;
+      });
+
+  double get totalLentOutstanding => loans
+      .where((loan) => !loan.paid && loan.isLent)
+      .fold<double>(0, (sum, loan) {
+        for (var month = 1; month <= loan.tenureMonths; month++) {
+          if (!loan.isMonthPaid(month)) sum += loan.amountForMonth(month);
+        }
+        return sum;
+      });
 
   List<Loan> get unpaidLoans =>
       loans.where((loan) => !loan.isFullyPaid).toList();
@@ -89,12 +108,14 @@ class AppController extends ChangeNotifier {
     required String title,
     required DateTime date,
     required String note,
+    String category = '',
   }) async {
     await database.insertExpense(
       amount: amount,
       title: title,
       date: date,
       note: note,
+      category: category,
     );
     await reload();
   }
@@ -105,6 +126,7 @@ class AppController extends ChangeNotifier {
     required String title,
     required DateTime date,
     required String note,
+    String category = '',
   }) async {
     await database.updateExpense(
       id: expense.id,
@@ -112,6 +134,7 @@ class AppController extends ChangeNotifier {
       title: title,
       date: date,
       note: note,
+      category: category,
     );
     await reload();
   }
@@ -176,6 +199,7 @@ class AppController extends ChangeNotifier {
     required String note,
     String paymentMode = 'fixed',
     List<double> customMonthlyAmounts = const [],
+    String direction = 'borrowed',
   }) async {
     final id = await database.insertLoan(
       title: title,
@@ -187,6 +211,7 @@ class AppController extends ChangeNotifier {
       note: note,
       paymentMode: paymentMode,
       customMonthlyAmounts: customMonthlyAmounts,
+      direction: direction,
     );
 
     await reload();
@@ -207,6 +232,7 @@ class AppController extends ChangeNotifier {
     required String note,
     String paymentMode = 'fixed',
     List<double> customMonthlyAmounts = const [],
+    String direction = 'borrowed',
   }) async {
     // Cancel existing, then reschedule. Only place we ever do this.
     await _safe(
@@ -231,6 +257,7 @@ class AppController extends ChangeNotifier {
       note: note,
       paymentMode: paymentMode,
       customMonthlyAmounts: customMonthlyAmounts,
+      direction: direction,
       paidMonths: keptPaidMonths,
     );
 
@@ -243,80 +270,35 @@ class AppController extends ChangeNotifier {
   Future<void> toggleLoanMonthPaid(Loan loan, int month) async {
     final currentlyPaid = loan.isMonthPaid(month);
 
+    // Just toggle the month. No auto-expense creation.
+    await database.setLoanMonthPaid(loan.id, month, !currentlyPaid);
+
+    await reload();
+
+    final updated = loans.firstWhere((item) => item.id == loan.id);
     if (currentlyPaid) {
-      // Unmark: delete the linked expense, then re-schedule this month's reminders.
-      final expenseId = loan.expenseIdForMonth(month);
-      if (expenseId != null) {
-        await database.deleteExpense(expenseId);
-        await database.setPaidMonthExpense(loan.id, month, null);
-      }
-      await database.setLoanMonthPaid(loan.id, month, false);
-
-      await reload();
-
-      final updated = loans.firstWhere((item) => item.id == loan.id);
+      // Was paid, now unpaid: schedule this month's reminders.
       await _safe(() => notifications.scheduleMonth(updated, month));
     } else {
-      // Mark paid: create the expense, cancel just this month's reminders.
-      final amount = loan.amountForMonth(month);
-      final dueDate = loan.dueDateForMonth(month);
-
-      final expenseId = await database.insertExpense(
-        amount: amount,
-        title: '${loan.title} — Month $month of ${loan.tenureMonths}',
-        date: dueDate,
-        note: 'Loan payment (auto-added)',
-      );
-
-      await database.setPaidMonthExpense(loan.id, month, expenseId);
-      await database.setLoanMonthPaid(loan.id, month, true);
-
+      // Was unpaid, now paid: cancel this month's reminders.
       await _safe(() => notifications.cancelMonth(loan.id, month));
-
-      await reload();
     }
   }
 
   Future<void> markAllLoanMonthsPaid(Loan loan, bool paid) async {
     if (paid) {
-      for (int m = 1; m <= loan.tenureMonths; m++) {
-        if (loan.isMonthPaid(m)) continue;
-        final amount = loan.amountForMonth(m);
-        final dueDate = loan.dueDateForMonth(m);
-        final expenseId = await database.insertExpense(
-          amount: amount,
-          title: '${loan.title} — Month $m of ${loan.tenureMonths}',
-          date: dueDate,
-          note: 'Loan payment (auto-added)',
-        );
-        await database.setPaidMonthExpense(loan.id, m, expenseId);
-      }
-      for (int m = 1; m <= loan.tenureMonths; m++) {
-        await database.setLoanMonthPaid(loan.id, m, true);
-      }
+      final allMonths = List<int>.generate(loan.tenureMonths, (i) => i + 1);
+      await database.setLoanPaidMonths(loan.id, allMonths);
       await _safe(
-            () => notifications.cancelLoan(
-          loan.id,
-          tenure: loan.tenureMonths,
-        ),
+        () => notifications.cancelLoan(loan.id, tenure: loan.tenureMonths),
       );
-    } else {
-      for (int m = 1; m <= loan.tenureMonths; m++) {
-        final expenseId = loan.expenseIdForMonth(m);
-        if (expenseId != null) {
-          await database.deleteExpense(expenseId);
-        }
-        await database.setPaidMonthExpense(loan.id, m, null);
-      }
-      await database.setLoanPaidMonths(loan.id, []);
-
       await reload();
-
+    } else {
+      await database.setLoanPaidMonths(loan.id, []);
+      await reload();
       final updated = loans.firstWhere((item) => item.id == loan.id);
       await _safe(() => notifications.scheduleLoan(updated));
     }
-
-    await reload();
   }
 
   Future<void> toggleLoanPaid(Loan loan) async {
@@ -325,10 +307,7 @@ class AppController extends ChangeNotifier {
     if (newPaid) {
       // Archiving: cancel everything.
       await _safe(
-            () => notifications.cancelLoan(
-          loan.id,
-          tenure: loan.tenureMonths,
-        ),
+        () => notifications.cancelLoan(loan.id, tenure: loan.tenureMonths),
       );
     }
 
@@ -343,14 +322,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> deleteLoan(Loan loan) async {
-    // Delete auto-created expenses.
-    for (int m = 1; m <= loan.tenureMonths; m++) {
-      final expenseId = loan.expenseIdForMonth(m);
-      if (expenseId != null) {
-        await database.deleteExpense(expenseId);
-      }
-    }
-
+    // Cancel notifications and delete the loan.
     await _safe(
           () => notifications.cancelLoan(
         loan.id,

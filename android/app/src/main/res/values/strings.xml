@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Loans &amp; Lends</string>
+    <string name="widget_description">Lists your loans and lends with the nearest due dates first.</string>
+    <string name="widget_refresh">Refresh widget</string>
+
+    <string name="widget_tag_owe">OWE</string>
+    <string name="widget_tag_lent">LENT</string>
+    <string name="widget_empty">No upcoming loans or lends.</string>
+    <string name="widget_footer">Swipe for more · tap to open</string>
+    <string name="widget_due_today">Due today</string>
+
+    <string name="widget_placeholder_title">Loan name</string>
+    <string name="widget_placeholder_subtitle">₹ 0.00 · 19 Nov · Due today</string>
+
+    <plurals name="widget_due_in">
+        <item quantity="one">Due in %d day</item>
+        <item quantity="other">Due in %d days</item>
+    </plurals>
+    <plurals name="widget_overdue_by">
+        <item quantity="one">%d day overdue</item>
+        <item quantity="other">%d days overdue</item>
+    </plurals>
+</resources>

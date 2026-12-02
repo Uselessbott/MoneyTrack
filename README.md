@@ -1,89 +1,75 @@
-# Offline Money Tracker — Flutter
+# MoneyTrack (BUILT WIT AI)
 
-Minimal, fully offline expense + loan tracker.
+A fully offline expense, credit, and loan tracker built with Flutter.
 
-## Included
+No login. No cloud. No analytics. Everything is stored on your device.
 
-- Expenses tab
-- Loans tab
-- Expense add/edit/delete
-- Expense notes
-- Expense totals
-- Loan amount + monthly payment
-- Loan tenure
-- Start/due dates
-- Loan notes
-- 5/4/3/2/1-day reminders
-- Due-today reminder
-- Daily overdue reminders until marked paid
-- Mark paid / mark unpaid
-- Local SQLite database
-- Local Android notifications
-- No Firebase
-- No Supabase
-- No login
-- No cloud
-- No analytics
-- No internet/API code
+## Features
 
-## Dependencies
+### Expenses
+- Log daily spending with amount, title, date, and optional note
+- Edit or delete any entry
+- See total spent and net spent (expenses − credits)
+- Tap "Net spent" to see the combined transaction history
 
-Current stable packages used in this project:
+### Credits
+- Log money received (salary, refunds, gifts, etc.)
+- Reduce your net spent in real time
+- Same edit/delete actions as expenses
 
-- flutter_local_notifications 22.3.1
-- sqflite 2.4.4+1
-- timezone 0.11.1
-- intl 0.20.2
-- path 1.9.1
+### Loans
+- Track EMIs and loans with fixed or custom monthly payments
+- Per-installment tracking — mark individual months paid/unpaid
+- Progress bar on the detail screen
+- Marking a month paid auto-creates a linked expense
+  (title: `<loan name> — Month N of M`)
+- Deleting the loan deletes its auto-created expenses
+- Archive loans when fully done
+- Both directions supported: **I borrowed** (you owe) and **I lent** (owed to you)
 
-This set requires a modern Flutter/Dart toolchain. The current notification package requires Flutter 3.38.1+ and sqflite 2.4.4+1 requires Dart 3.12+.
+### Home-screen widget (Android)
+- Lists your loans and lends with the **nearest due date first**
+- Each row shows the name, an **OWE** / **LENT** tag, the next installment amount,
+  its due date, and a "due in / overdue" label
+- Overdue items are highlighted; the list scrolls, so all loans/lends are visible
+- Resizable horizontally and vertically (if your launcher supports widget resizing)
+- Tap the widget or a row to open the app, or the refresh icon to recalculate
+- Refreshes automatically whenever loans change in the app, on device reboot,
+  and at least every 30 minutes
+- Add it from the launcher: long-press the home screen → **Widgets** → **Loans & Lends**
+
+### Calendar
+- Month grid with colored dots:
+   - 🔴 Expense activity
+   - 🟢 Credit activity
+   - 🔵 Loan installment due
+- Tap a day to preview that day's activity
+- Tap "Open" for the full day detail screen
+
+### Notifications
+- Local Android notifications for loan due dates
+- 3 days before and 1 day before the due date, at 9:00 AM local time
+- Marking a month paid cancels that month's reminders
+- No overdue spam, no recurring daily pings
+
+## Tech
+
+- Flutter with Material 3
+- `sqflite` for local SQLite storage
+- `flutter_local_notifications` for reminders
+- `timezone` for timezone-aware scheduling
+- `intl` for date and currency formatting
+
+## Requirements
+
+- Flutter 3.x with Dart 3.x
+- Android SDK 34+ (compileSdk 35 recommended)
+- No iOS support tested (may work with adjustments)
+- No web support (uses `sqflite`, which is mobile-only)
 
 ## Setup
 
-1. Create/open a Flutter project.
-2. Copy the `lib/` folder from this package into the project.
-3. Merge the dependencies from `pubspec.yaml` into your project's pubspec.
-4. Run:
-
-   flutter pub get
-
-5. Apply `android/AndroidManifest.additions.xml` to your AndroidManifest.xml.
-6. Apply `android/build.gradle.kts.additions.txt` to your Android app Gradle configuration.
-7. Make sure Android compileSdk is at least 35.
-8. Run:
-
-   flutter clean
-   flutter pub get
-   flutter run
-
-## Notification behavior
-
-For an unpaid loan with a due date:
-
-- 5 days before: reminder
-- 4 days before: reminder
-- 3 days before: reminder
-- 2 days before: reminder
-- 1 day before: reminder
-- due date: due-today reminder
-- after due date: daily overdue reminder at approximately 9:00 AM
-
-The overdue reminder is scheduled as a daily repeating local notification. Marking the loan as paid cancels all notification IDs belonging to that loan.
-
-The app uses inexact Android scheduling intentionally. This avoids requiring exact-alarm permission. Notifications may therefore arrive slightly around the scheduled time.
-
-## Important
-
-The notification timezone is set to Asia/Kolkata in:
-
-lib/services/notification_service.dart
-
-If this app is used outside India, change that timezone.
-
-## Database
-
-The SQLite database is created automatically on first launch:
-
-money_tracker.db
-
-No network connection is used by the application code.
+1. Clone the repo:
+   ```bash
+   git clone https://github.com/uselessbot/MoneyTrack.git
+   cd MoneyTrack

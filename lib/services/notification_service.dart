@@ -122,7 +122,7 @@ class NotificationService {
       if (loan.isMonthPaid(month)) continue;
 
       final amount = loan.amountForMonth(month);
-      final due = addMonths(loan.startDate, month);
+      final due = addMonths(loan.startDate, month - 1);
 
       for (final daysBefore in _daysBefore) {
         final target = due.subtract(Duration(days: daysBefore));
@@ -158,7 +158,7 @@ class NotificationService {
     final details = _details();
     final now = DateTime.now();
     final amount = loan.amountForMonth(month);
-    final due = addMonths(loan.startDate, month);
+    final due = addMonths(loan.startDate, month - 1);
 
     for (final daysBefore in _daysBefore) {
       final target = due.subtract(Duration(days: daysBefore));

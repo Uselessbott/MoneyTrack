@@ -7,7 +7,7 @@ import '../models/loan.dart';
 
 class AppDatabase {
   static const String _databaseName = 'money_tracker.db';
-  static const int _databaseVersion = 5;
+  static const int _databaseVersion = 7;
 
   Database? _database;
 
@@ -42,7 +42,8 @@ class AppDatabase {
             amount REAL NOT NULL,
             title TEXT NOT NULL,
             date TEXT NOT NULL,
-            note TEXT NOT NULL
+            note TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT ''
           )
         ''');
 
@@ -68,6 +69,7 @@ class AppDatabase {
             note TEXT NOT NULL,
             paid INTEGER NOT NULL DEFAULT 0,
             payment_mode TEXT NOT NULL DEFAULT 'fixed',
+            direction TEXT NOT NULL DEFAULT 'borrowed',
             custom_monthly_amounts TEXT NOT NULL DEFAULT '',
             paid_months TEXT NOT NULL DEFAULT '',
             paid_month_expenses TEXT NOT NULL DEFAULT ''
@@ -75,6 +77,12 @@ class AppDatabase {
         ''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 7) {
+          await db.execute("ALTER TABLE loans ADD COLUMN direction TEXT NOT NULL DEFAULT 'borrowed'");
+        }
+        if (oldVersion < 6) {
+          await db.execute("ALTER TABLE expenses ADD COLUMN category TEXT NOT NULL DEFAULT ''");
+        }
         if (oldVersion < 2) {
           await db.execute('''
             ALTER TABLE loans
@@ -118,7 +126,8 @@ class AppDatabase {
 
   Future<List<Expense>> getExpenses() async {
     final db = await database;
-    final rows = await db.query('expenses', orderBy: 'date DESC, id DESC');
+    // id DESC = newest saved first
+    final rows = await db.query('expenses', orderBy: 'id DESC');
     return rows.map(Expense.fromMap).toList();
   }
 
@@ -127,6 +136,7 @@ class AppDatabase {
     required String title,
     required DateTime date,
     required String note,
+    String category = '',
   }) async {
     final db = await database;
     return db.insert('expenses', {
@@ -134,6 +144,7 @@ class AppDatabase {
       'title': title,
       'date': date.toIso8601String(),
       'note': note,
+      'category': category,
     });
   }
 
@@ -143,6 +154,7 @@ class AppDatabase {
     required String title,
     required DateTime date,
     required String note,
+    String category = '',
   }) async {
     final db = await database;
     await db.update(
@@ -152,6 +164,7 @@ class AppDatabase {
         'title': title,
         'date': date.toIso8601String(),
         'note': note,
+        'category': category,
       },
       where: 'id = ?',
       whereArgs: [id],
@@ -169,7 +182,8 @@ class AppDatabase {
 
   Future<List<Credit>> getCredits() async {
     final db = await database;
-    final rows = await db.query('credits', orderBy: 'date DESC, id DESC');
+    // id DESC = newest saved first
+    final rows = await db.query('credits', orderBy: 'id DESC');
     return rows.map(Credit.fromMap).toList();
   }
 
@@ -234,6 +248,7 @@ class AppDatabase {
     required String note,
     String paymentMode = 'fixed',
     List<double> customMonthlyAmounts = const [],
+    String direction = 'borrowed',
   }) async {
     final db = await database;
     return db.insert('loans', {
@@ -246,6 +261,7 @@ class AppDatabase {
       'note': note,
       'paid': 0,
       'payment_mode': paymentMode,
+      'direction': direction,
       'custom_monthly_amounts': customMonthlyAmounts.join(','),
       'paid_months': '',
       'paid_month_expenses': '',
@@ -263,6 +279,7 @@ class AppDatabase {
     required String note,
     String paymentMode = 'fixed',
     List<double> customMonthlyAmounts = const [],
+    String direction = 'borrowed',
     List<int> paidMonths = const [],
   }) async {
     final db = await database;
@@ -277,6 +294,7 @@ class AppDatabase {
         'monthly_amount': monthlyAmount,
         'note': note,
         'payment_mode': paymentMode,
+        'direction': direction,
         'custom_monthly_amounts': customMonthlyAmounts.join(','),
         'paid_months': paidMonths.join(','),
       },

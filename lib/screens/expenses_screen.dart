@@ -5,6 +5,9 @@ import '../state/app_controller.dart';
 import '../utils/format.dart';
 import 'expense_form_screen.dart';
 import 'transaction_history_screen.dart';
+import 'settings_screen.dart';
+import 'expense_insights_screen.dart';
+
 
 class ExpensesScreen extends StatelessWidget {
   const ExpensesScreen({super.key, required this.controller});
@@ -18,9 +21,25 @@ class ExpensesScreen extends StatelessWidget {
         title: const Text('Expenses'),
         actions: [
           IconButton(
+            tooltip: 'Insights',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ExpenseInsightsScreen(controller: controller),
+              ),
+            ),
+            icon: const Icon(Icons.insights_outlined),
+          ),
+          IconButton(
             tooltip: 'Refresh',
             onPressed: controller.reload,
             icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+            icon: const Icon(Icons.settings_outlined),
           ),
         ],
       ),
@@ -37,6 +56,7 @@ class ExpensesScreen extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
 
+          // Now pulls the newest saved items first from the controller
           final recent = controller.expenses.take(20).toList();
 
           return RefreshIndicator(
@@ -369,6 +389,7 @@ class _ExpenseTile extends StatelessWidget {
         ),
         subtitle: Text(
           '${formatDate(expense.date)}'
+              '${expense.category.isEmpty ? '' : ' • ${expense.category}'}'
               '${expense.note.isEmpty ? '' : ' • ${expense.note}'}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,

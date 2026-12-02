@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widget (dark mode) -->
+    <color name="widget_surface">#FF222222</color>
+    <color name="widget_stroke">#33FFFFFF</color>
+    <color name="widget_text">#FFF5F5F5</color>
+    <color name="widget_hint">#FFB0B0B0</color>
+    <color name="widget_owed">#FFFF8A65</color>
+    <color name="widget_lent">#FF81C784</color>
+    <color name="widget_row_surface">#FF2E2E2E</color>
+    <color name="widget_overdue">#FFFF8A80</color>
+    <color name="widget_divider">#00000000</color>
+</resources>
