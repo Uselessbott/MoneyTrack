@@ -58,3 +58,7 @@ web/.dart_tool/
 
 # Auto-generated assets
 # assets/icon/*.png  # uncomment if you want to keep source PNGs out of git
+# build artifacts and caches
+.gradle/
+target/
+node_modules/
